@@ -24,6 +24,7 @@ import type { DeveloperProfile } from '@/lib/types/profile';
 import type { BattleCriteria } from '@/lib/types/arena';
 import { sql } from 'drizzle-orm';
 import { sendBattleChallengeEmail, sendBattleResultsEmail } from '@/lib/email/resend';
+import { mockLeaderboard, mockBattleHistory } from '@/lib/dev-data';
 
 // Helper function to check if a profile is stale (older than 24 hours)
 function isProfileStale(updatedAt: Date): boolean {
@@ -266,6 +267,18 @@ export const arenaRouter = router({
       tier: z.string().optional(),
     }))
     .query(async ({ input }) => {
+      // Use mock data in development mode
+      if (process.env.NEXT_PUBLIC_USE_DEV_AUTH === 'true') {
+        const { limit, offset, tier } = input;
+        let filteredLeaderboard = mockLeaderboard;
+        
+        if (tier) {
+          filteredLeaderboard = mockLeaderboard.filter(entry => entry.tier === tier);
+        }
+        
+        return filteredLeaderboard.slice(offset, offset + limit);
+      }
+
       const { limit, offset, tier } = input;
       const rankings = await db
         .select()
@@ -524,6 +537,12 @@ export const arenaRouter = router({
       offset: z.number().min(0).default(0),
     }))
     .query(async ({ input, ctx }) => {
+      // Use mock data in development mode
+      if (process.env.NEXT_PUBLIC_USE_DEV_AUTH === 'true') {
+        const { limit, offset } = input;
+        return mockBattleHistory.slice(offset, offset + limit);
+      }
+
       const { limit, offset } = input;
 
       const battles = await db

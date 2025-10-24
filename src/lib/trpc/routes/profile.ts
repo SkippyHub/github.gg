@@ -10,6 +10,7 @@ import { createGitHubServiceForUserOperations, createPublicGitHubService } from 
 import type { DeveloperProfile } from '@/lib/types/profile';
 import { findAndStoreDeveloperEmail } from '@/lib/ai/developer-profile';
 import { Octokit } from '@octokit/rest';
+import { mockProfiles } from '@/lib/dev-data';
 
 export const profileRouter = router({
   getUserRepositories: protectedProcedure
@@ -496,6 +497,12 @@ export const profileRouter = router({
       offset: z.number().optional().default(0),
     }))
     .query(async ({ input }) => {
+      // Use mock data in development mode
+      if (process.env.NEXT_PUBLIC_USE_DEV_AUTH === 'true') {
+        const { limit, offset } = input;
+        return mockProfiles.slice(offset, offset + limit);
+      }
+
       // Get all profiles with their latest version
       const profiles = await db
         .select({

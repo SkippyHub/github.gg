@@ -1,346 +1,146 @@
 'use client';
 
 import { useState } from 'react';
-import { trpc } from '@/lib/trpc/client';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Search, User, Sparkles, ArrowUpDown, ChevronLeft, ChevronRight, Trophy } from 'lucide-react';
-import Link from 'next/link';
-import { formatDistanceToNow } from 'date-fns';
-import type { DeveloperProfile } from '@/lib/types/profile';
-
-type SortField = 'date' | 'score' | 'username';
-type SortOrder = 'asc' | 'desc';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Search, User } from 'lucide-react';
+import { trpc } from '@/lib/trpc/client';
+import { DeveloperProfileCard } from '@/components/profile/DeveloperProfileCard';
 
 export default function UsersPage() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortField, setSortField] = useState<SortField>('date');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
-  const [page, setPage] = useState(0);
-  const pageSize = 20;
 
+  // Fetch all analyzed profiles
   const { data: profiles, isLoading } = trpc.profile.getAllAnalyzedProfiles.useQuery({
-    limit: 200, // Fetch more for client-side sorting
-    offset: 0,
-  });
-
-  // Fetch all rankings
-  const { data: leaderboard } = trpc.arena.getLeaderboard.useQuery({
     limit: 100,
     offset: 0,
   });
 
-  // Create a map of username -> ELO rating
-  const eloMap = new Map(leaderboard?.map(entry => [entry.username.toLowerCase(), entry.eloRating]) || []);
-
-  // Filter profiles
-  const filteredProfiles = profiles?.filter(profile =>
-    profile.username.toLowerCase().includes(searchQuery.toLowerCase())
+  // Filter profiles based on search query
+  const filteredProfiles = profiles?.filter(profile => 
+    profile.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    profile.profileData.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    profile.profileData.topSkills.some(skill => 
+      skill.toLowerCase().includes(searchQuery.toLowerCase())
+    )
   ) || [];
 
-  // Sort profiles
-  const sortedProfiles = [...filteredProfiles].sort((a, b) => {
-    const aProfile = a.profileData as DeveloperProfile;
-    const bProfile = b.profileData as DeveloperProfile;
-
-    let comparison = 0;
-
-    if (sortField === 'date') {
-      comparison = new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-    } else if (sortField === 'score') {
-      const aScore = aProfile.topRepos?.length
-        ? aProfile.topRepos.map(r => r.significanceScore || 0).reduce((a, b) => a + b, 0) / aProfile.topRepos.length
-        : 0;
-      const bScore = bProfile.topRepos?.length
-        ? bProfile.topRepos.map(r => r.significanceScore || 0).reduce((a, b) => a + b, 0) / bProfile.topRepos.length
-        : 0;
-      comparison = bScore - aScore;
-    } else if (sortField === 'username') {
-      comparison = a.username.localeCompare(b.username);
-    }
-
-    return sortOrder === 'asc' ? -comparison : comparison;
-  });
-
-  // Paginate
-  const totalPages = Math.ceil(sortedProfiles.length / pageSize);
-  const paginatedProfiles = sortedProfiles.slice(page * pageSize, (page + 1) * pageSize);
-
-  const toggleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortOrder('desc');
-    }
-    setPage(0); // Reset to first page
-  };
-
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white pt-20 pb-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2 flex items-center gap-3">
-            <User className="h-10 w-10 text-purple-600" />
+    <div className="max-w-7xl mx-auto px-4 py-8">
+      {/* Header */}
+      <div className="text-center space-y-4 mb-8">
+        <div className="flex items-center justify-center gap-3">
+          <User className="h-8 w-8 text-purple-500" />
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent">
             Analyzed Developer Profiles
           </h1>
-          <p className="text-gray-600 text-lg">
-            Discover developers with AI-generated insights and analysis
-          </p>
         </div>
+        <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+          Discover developers with AI-generated insights and analysis
+        </p>
+      </div>
 
-        {/* Search Control */}
-        <div className="mb-6">
+      {/* Search Bar */}
+      <Card className="mb-8">
+        <CardContent className="pt-6">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input
-              type="text"
-              placeholder="Search developers by username..."
+              placeholder="Search developers by username, skills, or summary..."
               value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(0);
-              }}
-              className="pl-10 py-6 text-lg"
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
             />
           </div>
-        </div>
+        </CardContent>
+      </Card>
 
-        {isLoading ? (
-          <div className="space-y-4">
-            {[...Array(5)].map((_, i) => (
-              <Skeleton key={i} className="h-24 w-full" />
-            ))}
-          </div>
-        ) : paginatedProfiles.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <p className="text-gray-500 text-lg">
-                {searchQuery ? 'No profiles found matching your search.' : 'No analyzed profiles yet.'}
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <>
-            {/* Table View */}
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th
-                        className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-                        onClick={() => toggleSort('username')}
-                      >
-                        <div className="flex items-center gap-2">
-                          Developer
-                          {sortField === 'username' && <ArrowUpDown className="h-3 w-3" />}
-                        </div>
-                      </th>
-                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">
-                        Summary
-                      </th>
-                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">
-                        Top Skills
-                      </th>
-                      <th className="px-6 py-4 text-center text-xs font-medium text-gray-500 uppercase tracking-wider hidden xl:table-cell">
-                        <div className="flex items-center justify-center gap-2">
-                          <Trophy className="h-3.5 w-3.5 text-yellow-500" />
-                          ELO
-                        </div>
-                      </th>
-                      <th
-                        className="px-6 py-4 text-center text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-                        onClick={() => toggleSort('score')}
-                      >
-                        <div className="flex items-center justify-center gap-2">
-                          Score
-                          {sortField === 'score' && <ArrowUpDown className="h-3 w-3" />}
-                        </div>
-                      </th>
-                      <th
-                        className="px-6 py-4 text-center text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell cursor-pointer hover:bg-gray-100"
-                        onClick={() => toggleSort('date')}
-                      >
-                        <div className="flex items-center justify-center gap-2">
-                          Analyzed
-                          {sortField === 'date' && <ArrowUpDown className="h-3 w-3" />}
-                        </div>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {paginatedProfiles.map((profile) => {
-                      const profileData = profile.profileData as DeveloperProfile;
-                      const topSkills = profileData.techStack?.slice(0, 3) || [];
-                      const avgScore = profileData.topRepos?.length
-                        ? Math.round(
-                            profileData.topRepos
-                              .map(r => r.significanceScore || 0)
-                              .reduce((a, b) => a + b, 0) / profileData.topRepos.length * 10
-                          )
-                        : null;
-
-                      return (
-                        <tr key={`${profile.username}-${profile.version}`} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <Link href={`/${profile.username}`} className="flex items-center gap-3 group">
-                              <Avatar className="h-12 w-12">
-                                <AvatarImage
-                                  src={`https://avatars.githubusercontent.com/${profile.username}`}
-                                  alt={profile.username}
-                                />
-                                <AvatarFallback>{profile.username[0]?.toUpperCase()}</AvatarFallback>
-                              </Avatar>
-                              <div className="min-w-0">
-                                <p className="font-semibold text-gray-900 group-hover:text-purple-600 transition-colors truncate">
-                                  {profile.username}
-                                </p>
-                                <div className="flex items-center gap-1 mt-1">
-                                  <Badge variant="secondary" className="text-xs flex items-center gap-1">
-                                    <Sparkles className="h-2.5 w-2.5" />
-                                    AI
-                                  </Badge>
-                                  {profileData.topRepos && (
-                                    <span className="text-xs text-gray-500 sm:hidden">
-                                      {profileData.topRepos.length} repos
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </Link>
-                          </td>
-                          <td className="px-6 py-4 hidden lg:table-cell">
-                            <Link href={`/${profile.username}`}>
-                              <p className="text-sm text-gray-600 line-clamp-2 max-w-md">
-                                {profileData.summary || 'No summary available'}
-                              </p>
-                            </Link>
-                          </td>
-                          <td className="px-6 py-4 hidden md:table-cell">
-                            <Link href={`/${profile.username}`}>
-                              <div className="flex flex-wrap gap-1">
-                                {topSkills.map((skill, idx) => (
-                                  <Badge key={idx} variant="outline" className="text-xs">
-                                    {skill.name}
-                                  </Badge>
-                                ))}
-                                {profileData.techStack && profileData.techStack.length > 3 && (
-                                  <Badge variant="outline" className="text-xs text-gray-500">
-                                    +{profileData.techStack.length - 3}
-                                  </Badge>
-                                )}
-                              </div>
-                            </Link>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center hidden xl:table-cell">
-                            <Link href={`/${profile.username}`}>
-                              {eloMap.get(profile.username.toLowerCase()) ? (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <Trophy className="h-4 w-4 text-yellow-500" />
-                                  <span className="text-lg font-bold text-gray-900">
-                                    {eloMap.get(profile.username.toLowerCase())}
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="text-gray-400 text-sm">—</span>
-                              )}
-                            </Link>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center">
-                            <Link href={`/${profile.username}`}>
-                              {avgScore !== null ? (
-                                <div className="inline-flex flex-col items-center">
-                                  <span className="text-2xl font-bold text-purple-600">
-                                    {avgScore}
-                                  </span>
-                                  <span className="text-xs text-gray-500">/100</span>
-                                </div>
-                              ) : (
-                                <span className="text-gray-400">N/A</span>
-                              )}
-                            </Link>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center hidden sm:table-cell">
-                            <Link href={`/${profile.username}`}>
-                              <div className="text-xs text-gray-500">
-                                {formatDistanceToNow(new Date(profile.updatedAt), { addSuffix: true })}
-                              </div>
-                              {profileData.topRepos && (
-                                <div className="text-xs text-gray-400 mt-1">
-                                  {profileData.topRepos.length} repos
-                                </div>
-                              )}
-                            </Link>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="mt-6 flex items-center justify-between">
-                <div className="text-sm text-gray-500">
-                  Showing {page * pageSize + 1} to {Math.min((page + 1) * pageSize, sortedProfiles.length)} of {sortedProfiles.length} profiles
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage(page - 1)}
-                    disabled={page === 0}
-                  >
-                    <ChevronLeft className="h-4 w-4 mr-1" />
-                    Previous
-                  </Button>
-                  <div className="flex items-center gap-1">
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                      let pageNum;
-                      if (totalPages <= 5) {
-                        pageNum = i;
-                      } else if (page < 3) {
-                        pageNum = i;
-                      } else if (page > totalPages - 4) {
-                        pageNum = totalPages - 5 + i;
-                      } else {
-                        pageNum = page - 2 + i;
-                      }
-                      return (
-                        <Button
-                          key={pageNum}
-                          variant={page === pageNum ? 'default' : 'outline'}
-                          size="sm"
-                          onClick={() => setPage(pageNum)}
-                          className="w-10"
-                        >
-                          {pageNum + 1}
-                        </Button>
-                      );
-                    })}
+      {/* Developer Profiles Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <User className="h-5 w-5" />
+            Developer Profiles ({filteredProfiles.length})
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="space-y-4">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex items-center space-x-4 p-4 border rounded-lg animate-pulse">
+                  <div className="w-12 h-12 bg-gray-200 rounded-full"></div>
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 bg-gray-200 rounded w-1/4"></div>
+                    <div className="h-3 bg-gray-200 rounded w-3/4"></div>
+                    <div className="flex space-x-2">
+                      <div className="h-6 bg-gray-200 rounded w-16"></div>
+                      <div className="h-6 bg-gray-200 rounded w-20"></div>
+                      <div className="h-6 bg-gray-200 rounded w-14"></div>
+                    </div>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage(page + 1)}
-                    disabled={page === totalPages - 1}
-                  >
-                    Next
-                    <ChevronRight className="h-4 w-4 ml-1" />
-                  </Button>
+                  <div className="text-right space-y-2">
+                    <div className="h-6 bg-gray-200 rounded w-16"></div>
+                    <div className="h-4 bg-gray-200 rounded w-24"></div>
+                  </div>
                 </div>
-              </div>
-            )}
-          </>
-        )}
+              ))}
+            </div>
+          ) : filteredProfiles.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {filteredProfiles.map((profile) => (
+                <DeveloperProfileCard
+                  key={profile.username}
+                  username={profile.username}
+                  profileData={profile.profileData}
+                  updatedAt={profile.updatedAt}
+                  variant="detailed"
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-12">
+              <User className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No developers found</h3>
+              <p className="text-muted-foreground">
+                {searchQuery ? 'Try adjusting your search terms.' : 'No developer profiles available yet.'}
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <div className="text-2xl font-bold text-blue-600">{profiles?.length || 0}</div>
+              <div className="text-sm text-muted-foreground">Total Developers</div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <div className="text-2xl font-bold text-green-600">
+                {profiles ? Math.round(profiles.reduce((acc, p) => acc + p.profileData.overallScore, 0) / profiles.length) : 0}
+              </div>
+              <div className="text-sm text-muted-foreground">Average Score</div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <div className="text-2xl font-bold text-purple-600">
+                {profiles ? profiles.reduce((acc, p) => acc + p.profileData.topRepos.length, 0) : 0}
+              </div>
+              <div className="text-sm text-muted-foreground">Total Repositories</div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

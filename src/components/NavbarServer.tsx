@@ -43,6 +43,12 @@ export function NavbarServer() {
           >
             🏟️ Dev Arena
           </Link>
+          <Link
+            href="/hiring"
+            className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors flex items-center gap-2"
+          >
+            💼 Hiring
+          </Link>
         </div>
 
         {/* Navigation Actions - Right side */}

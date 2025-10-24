@@ -11,8 +11,10 @@ import { TopRepos } from './TopRepos';
 import { TechStack } from './TechStack';
 import { RepoSelector } from './RepoSelector';
 import { trpc } from '@/lib/trpc/client';
-import { RefreshCw, Sword, Mail, FolderGit2, Trophy } from 'lucide-react';
+import { RefreshCw, Sword, Mail, FolderGit2, Trophy, Briefcase } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import type { DeveloperProfile } from '@/lib/types/profile';
 import { developerProfileSchema } from '@/lib/types/profile';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -314,8 +316,32 @@ export function DeveloperProfile({ username }: DeveloperProfileProps) {
             <CardHeader>
               <CardTitle>Professional Summary</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <p className="text-gray-700 leading-relaxed">{validProfile.summary}</p>
+              
+              {/* Hiring Availability Toggle */}
+              <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-3">
+                  <Briefcase className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <Label htmlFor="hiring-availability" className="text-sm font-medium">
+                      Available for Hire
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Let employers know you're open to opportunities
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  id="hiring-availability"
+                  defaultChecked={false}
+                  onCheckedChange={(checked) => {
+                    // TODO: Implement hiring availability toggle
+                    console.log('Hiring availability:', checked);
+                    toast.info(checked ? 'You are now available for hire!' : 'You are no longer available for hire.');
+                  }}
+                />
+              </div>
             </CardContent>
           </Card>
           {/* Suggestions for Improvement */}

@@ -8,6 +8,7 @@ import { TRPCError } from '@trpc/server';
 import { scorecardSchema } from '@/lib/types/scorecard';
 import { createGitHubServiceFromSession } from '@/lib/github';
 import { executeAnalysisWithVersioning } from '@/lib/trpc/helpers/analysis-executor';
+import { mockAnalyzedRepos } from '@/lib/dev-data';
 
 export const scorecardRouter = router({
   generateScorecard: protectedProcedure
@@ -176,6 +177,12 @@ export const scorecardRouter = router({
       offset: z.number().optional().default(0),
     }))
     .query(async ({ input }) => {
+      // Use mock data in development mode
+      if (process.env.NEXT_PUBLIC_USE_DEV_AUTH === 'true') {
+        const { limit, offset } = input;
+        return mockAnalyzedRepos.slice(offset, offset + limit);
+      }
+
       const scorecards = await db.select({
         repoOwner: repositoryScorecards.repoOwner,
         repoName: repositoryScorecards.repoName,

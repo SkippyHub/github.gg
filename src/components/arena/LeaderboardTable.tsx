@@ -19,7 +19,8 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  Sword
+  Sword,
+  Briefcase
 } from 'lucide-react';
 
 type SortField = 'eloRating' | 'winRate' | 'winStreak' | 'totalBattles' | 'wins';
@@ -46,6 +47,11 @@ export function LeaderboardTable() {
   const handleChallenge = (username: string) => {
     // Navigate to Battle tab with pre-filled opponent
     router.push(`/arena?tab=battle&opponent=${encodeURIComponent(username)}`);
+  };
+
+  const handleHire = (username: string) => {
+    // Navigate to hiring page with pre-filled search
+    router.push(`/hiring?search=${encodeURIComponent(username)}&tab=developers`);
   };
 
   const canBattle = isSignedIn && currentPlan && currentPlan.plan !== 'free';
@@ -302,6 +308,38 @@ export function LeaderboardTable() {
                               <Sword className="h-3 w-3" />
                               <span>Click to challenge</span>
                             </div>
+                          )}
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex items-center gap-2">
+                          {!isCurrentUser && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleHire(entry.username);
+                              }}
+                              className="flex items-center gap-1"
+                            >
+                              <Briefcase className="h-3 w-3" />
+                              Hire
+                            </Button>
+                          )}
+                          {!isCurrentUser && canBattle && (
+                            <Button
+                              variant="default"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleChallenge(entry.username);
+                              }}
+                              className="flex items-center gap-1"
+                            >
+                              <Sword className="h-3 w-3" />
+                              Challenge
+                            </Button>
                           )}
                         </div>
                       </div>
